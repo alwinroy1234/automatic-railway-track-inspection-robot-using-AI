@@ -1,0 +1,6 @@
+
+opencv-python
+pyserial
+pynmea2
+ultralytics
+Flask

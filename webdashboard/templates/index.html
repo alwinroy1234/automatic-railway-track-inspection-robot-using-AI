@@ -1,0 +1,1848 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>Railway Crack Detection</title>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;600&family=IBM+Plex+Sans:wght@400;500;600&display=swap" rel="stylesheet"/>
+<style>
+  *, *::before, *::after { margin: 0; padding: 0; box-sizing: border-box; }
+
+  :root {
+    --bg:       #0d0f12;
+    --surface:  #141720;
+    --border:   #1e2330;
+    --border2:  #262c3a;
+    --text:     #e2e8f0;
+    --muted:    #64748b;
+    --major:    #ef4444;
+    --minor:    #f59e0b;
+    --safe:     #22c55e;
+    --left:     #3b82f6;
+    --right:    #a855f7;
+    --obstacle: #f97316;
+    --font:     'IBM Plex Sans', sans-serif;
+    --mono:     'IBM Plex Mono', monospace;
+  }
+
+  body {
+    font-family: var(--font);
+    background: var(--bg);
+    color: var(--text);
+    min-height: 100vh;
+  }
+
+  /* ── HEADER ── */
+  header {
+    background: var(--surface);
+    border-bottom: 1px solid var(--border);
+    padding: 14px 28px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 12px;
+    position: sticky;
+    top: 0;
+    z-index: 50;
+  }
+
+  .header-left h1 {
+    font-size: 1rem;
+    font-weight: 600;
+    letter-spacing: 0.04em;
+    color: var(--text);
+  }
+
+  .header-left p {
+    font-size: 0.72rem;
+    color: var(--muted);
+    font-family: var(--mono);
+    margin-top: 2px;
+  }
+
+  /* ── STATS ── */
+  .stats {
+    display: flex;
+    gap: 6px;
+    flex-wrap: wrap;
+  }
+
+  .stat-pill {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    background: var(--bg);
+    border: 1px solid var(--border2);
+    border-radius: 6px;
+    padding: 6px 12px;
+    font-family: var(--mono);
+  }
+
+  .stat-pill .dot {
+    width: 7px; height: 7px;
+    border-radius: 50%;
+    flex-shrink: 0;
+  }
+
+  .stat-pill .val {
+    font-size: 0.92rem;
+    font-weight: 600;
+    min-width: 20px;
+    text-align: right;
+  }
+
+  .stat-pill .lbl {
+    font-size: 0.65rem;
+    color: var(--muted);
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+  }
+
+  .dot-left  { background: var(--left);  box-shadow: 0 0 5px var(--left); }
+  .dot-right { background: var(--right); box-shadow: 0 0 5px var(--right); }
+  .dot-major { background: var(--major); box-shadow: 0 0 5px var(--major); }
+  .dot-minor { background: var(--minor); box-shadow: 0 0 5px var(--minor); }
+  .dot-safe  { background: var(--safe);  box-shadow: 0 0 5px var(--safe); }
+  .dot-total    { background: var(--muted); }
+  .dot-obstacle { background: var(--obstacle); box-shadow: 0 0 5px var(--obstacle); }
+
+  /* ── NAV TABS ── */
+  .nav-tabs {
+    background: var(--surface);
+    border-bottom: 1px solid var(--border);
+    padding: 0 28px;
+    display: flex;
+    gap: 0;
+  }
+
+  .nav-tab {
+    padding: 10px 20px;
+    font-size: 0.8rem;
+    font-weight: 600;
+    font-family: var(--font);
+    background: transparent;
+    color: var(--muted);
+    border: none;
+    border-bottom: 2px solid transparent;
+    cursor: pointer;
+    transition: color 0.15s, border-color 0.15s;
+    letter-spacing: 0.03em;
+  }
+
+  .nav-tab:hover { color: var(--text); }
+  .nav-tab.active { color: var(--text); border-bottom-color: var(--left); }
+
+  /* ── TOOLBAR ── */
+  .toolbar {
+    background: var(--surface);
+    border-bottom: 1px solid var(--border);
+    padding: 10px 28px;
+    display: flex;
+    align-items: center;
+    gap: 20px;
+    flex-wrap: wrap;
+  }
+
+  .toolbar-group {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+
+  .toolbar-group label {
+    font-size: 0.72rem;
+    color: var(--muted);
+    font-family: var(--mono);
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+    white-space: nowrap;
+  }
+
+  /* Tab-style filters */
+  .tab-group {
+    display: flex;
+    background: var(--bg);
+    border: 1px solid var(--border2);
+    border-radius: 6px;
+    overflow: hidden;
+  }
+
+  .tab-group button {
+    padding: 5px 12px;
+    font-size: 0.75rem;
+    font-family: var(--font);
+    font-weight: 500;
+    background: transparent;
+    color: var(--muted);
+    border: none;
+    cursor: pointer;
+    transition: background 0.15s, color 0.15s;
+    border-right: 1px solid var(--border2);
+  }
+
+  .tab-group button:last-child { border-right: none; }
+  .tab-group button:hover { background: var(--border); color: var(--text); }
+  .tab-group button.active { background: var(--border2); color: var(--text); font-weight: 600; }
+
+  .tab-group button.active.t-major { color: var(--major); }
+  .tab-group button.active.t-minor { color: var(--minor); }
+  .tab-group button.active.t-safe  { color: var(--safe);  }
+  .tab-group button.active.t-left  { color: var(--left);  }
+  .tab-group button.active.t-right { color: var(--right); }
+
+  /* Sort select */
+  select {
+    padding: 5px 10px;
+    font-size: 0.75rem;
+    font-family: var(--font);
+    background: var(--bg);
+    border: 1px solid var(--border2);
+    border-radius: 6px;
+    color: var(--text);
+    cursor: pointer;
+    outline: none;
+  }
+
+  select:focus { border-color: var(--left); }
+
+  /* Clear button */
+  .toolbar-right { margin-left: auto; }
+
+  .btn-clear {
+    padding: 6px 14px;
+    font-size: 0.75rem;
+    font-family: var(--font);
+    font-weight: 600;
+    background: transparent;
+    color: var(--major);
+    border: 1px solid var(--major);
+    border-radius: 6px;
+    cursor: pointer;
+    transition: background 0.15s, color 0.15s;
+    letter-spacing: 0.03em;
+  }
+
+  .btn-clear:hover { background: var(--major); color: #fff; }
+
+  /* ── MAIN ── */
+  main {
+    padding: 24px 28px;
+    max-width: 1400px;
+    margin: 0 auto;
+  }
+
+  /* ── LANE SECTION ── */
+  .lane-section { margin-bottom: 32px; }
+
+  /* ── DUAL-COLUMN LAYOUT (wide screens) ── */
+  .lanes-split {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 0;
+    min-height: 0;
+  }
+
+  .lane-col {
+    min-width: 0;
+    padding: 0 14px;
+  }
+
+  .lane-col:first-child {
+    padding-left: 0;
+    border-right: 1px solid var(--border);
+    padding-right: 20px;
+  }
+
+  .lane-col:last-child {
+    padding-right: 0;
+    padding-left: 20px;
+  }
+
+  /* On narrow screens, stack vertically (same as before) */
+  @media (max-width: 900px) {
+    .lanes-split {
+      grid-template-columns: 1fr;
+    }
+    .lane-col:first-child {
+      border-right: none;
+      padding-right: 0;
+      border-bottom: 1px solid var(--border);
+      padding-bottom: 24px;
+      margin-bottom: 24px;
+    }
+    .lane-col:last-child {
+      padding-left: 0;
+    }
+  }
+
+  .lane-header {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin-bottom: 14px;
+    padding-bottom: 10px;
+    border-bottom: 1px solid var(--border);
+  }
+
+  .lane-header h2 {
+    font-size: 0.75rem;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.1em;
+    color: var(--muted);
+    font-family: var(--mono);
+  }
+
+  .lane-count {
+    font-size: 0.68rem;
+    font-family: var(--mono);
+    color: var(--muted);
+    background: var(--border);
+    padding: 2px 7px;
+    border-radius: 10px;
+    margin-left: auto;
+  }
+
+  /* ── GRID ── */
+  .grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+    gap: 10px;
+  }
+
+  /* ── CARD ── */
+  .card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    overflow: hidden;
+    cursor: pointer;
+    transition: border-color 0.2s, transform 0.2s, box-shadow 0.2s;
+    animation: fadeUp 0.3s ease both;
+  }
+
+  @keyframes fadeUp {
+    from { opacity: 0; transform: translateY(10px); }
+    to   { opacity: 1; transform: translateY(0); }
+  }
+
+  .card:hover {
+    border-color: var(--border2);
+    transform: translateY(-2px);
+    box-shadow: 0 8px 24px rgba(0,0,0,0.4);
+  }
+
+  .card.sev-major { border-top: 2px solid var(--major); }
+  .card.sev-minor { border-top: 2px solid var(--minor); }
+  .card.sev-none  { border-top: 2px solid var(--safe);  }
+
+  .card img {
+    width: 100%;
+    aspect-ratio: 4/3;
+    object-fit: cover;
+    display: block;
+    background: var(--border);
+  }
+
+  .card-body {
+    padding: 8px 10px 10px;
+  }
+
+  .card-row {
+    display: flex;
+    align-items: center;
+    gap: 5px;
+    flex-wrap: wrap;
+    margin-bottom: 5px;
+  }
+
+  .badge {
+    font-size: 0.6rem;
+    font-weight: 600;
+    font-family: var(--mono);
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    padding: 2px 6px;
+    border-radius: 3px;
+  }
+
+  .b-left  { background: rgba(59,130,246,0.15); color: var(--left);  border: 1px solid rgba(59,130,246,0.3); }
+  .b-right { background: rgba(168,85,247,0.15); color: var(--right); border: 1px solid rgba(168,85,247,0.3); }
+  .b-major { background: rgba(239,68,68,0.15);  color: var(--major); border: 1px solid rgba(239,68,68,0.3); }
+  .b-minor { background: rgba(245,158,11,0.15); color: var(--minor); border: 1px solid rgba(245,158,11,0.3); }
+  .b-none  { background: rgba(34,197,94,0.15);  color: var(--safe);  border: 1px solid rgba(34,197,94,0.3); }
+  .b-count { background: var(--border); color: var(--muted); border: 1px solid var(--border2); }
+
+  .card-time {
+    font-size: 0.68rem;
+    font-family: var(--mono);
+    color: var(--muted);
+  }
+
+  /* ── EMPTY / STATUS ── */
+  .empty {
+    grid-column: 1/-1;
+    text-align: center;
+    padding: 48px;
+    color: var(--muted);
+    font-size: 0.82rem;
+    font-family: var(--mono);
+  }
+
+  .status-msg {
+    text-align: center;
+    padding: 60px;
+    color: var(--muted);
+    font-family: var(--mono);
+    font-size: 0.82rem;
+  }
+
+  /* ── LIGHTBOX ── */
+  .lb {
+    display: none;
+    position: fixed;
+    inset: 0;
+    background: rgba(0,0,0,0.85);
+    backdrop-filter: blur(6px);
+    z-index: 100;
+    align-items: center;
+    justify-content: center;
+    padding: 20px;
+  }
+  .lb.open { display: flex; }
+
+  .lb-box {
+    background: var(--surface);
+    border: 1px solid var(--border2);
+    border-radius: 10px;
+    overflow: hidden;
+    max-width: min(92vw, 960px);
+    width: 100%;
+    box-shadow: 0 32px 80px rgba(0,0,0,0.6);
+    position: relative;
+    animation: popIn 0.18s ease;
+  }
+
+  @keyframes popIn {
+    from { transform: scale(0.96); opacity: 0; }
+    to   { transform: scale(1);    opacity: 1; }
+  }
+
+  .lb-box img {
+    display: block;
+    width: 100%;
+    max-height: 72vh;
+    object-fit: contain;
+    background: #000;
+  }
+
+  .lb-footer {
+    padding: 10px 14px;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
+    border-top: 1px solid var(--border);
+  }
+
+  .lb-file {
+    margin-left: auto;
+    font-size: 0.65rem;
+    font-family: var(--mono);
+    color: var(--muted);
+  }
+
+  .lb-close {
+    position: absolute;
+    top: 10px; right: 10px;
+    width: 28px; height: 28px;
+    background: rgba(0,0,0,0.6);
+    color: #fff;
+    border: 1px solid var(--border2);
+    border-radius: 50%;
+    font-size: 0.85rem;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    transition: background 0.15s;
+  }
+
+  .lb-close:hover { background: rgba(255,255,255,0.15); }
+
+  /* ── CONFIRM MODAL ── */
+  .confirm-overlay {
+    display: none;
+    position: fixed;
+    inset: 0;
+    background: rgba(0,0,0,0.7);
+    z-index: 200;
+    align-items: center;
+    justify-content: center;
+  }
+  .confirm-overlay.open { display: flex; }
+
+  .confirm-box {
+    background: var(--surface);
+    border: 1px solid var(--border2);
+    border-radius: 10px;
+    padding: 28px 32px;
+    max-width: 360px;
+    width: 100%;
+    text-align: center;
+    box-shadow: 0 20px 60px rgba(0,0,0,0.5);
+  }
+
+  .confirm-box h3 {
+    font-size: 1rem;
+    font-weight: 600;
+    margin-bottom: 8px;
+    color: var(--major);
+  }
+
+  .confirm-box p {
+    font-size: 0.8rem;
+    color: var(--muted);
+    margin-bottom: 22px;
+    line-height: 1.5;
+  }
+
+  .confirm-btns {
+    display: flex;
+    gap: 10px;
+    justify-content: center;
+  }
+
+  .confirm-btns button {
+    padding: 8px 22px;
+    border-radius: 6px;
+    font-size: 0.8rem;
+    font-family: var(--font);
+    font-weight: 600;
+    cursor: pointer;
+    border: 1px solid var(--border2);
+    transition: background 0.15s, color 0.15s;
+  }
+
+  .btn-cancel { background: var(--border); color: var(--text); }
+  .btn-cancel:hover { background: var(--border2); }
+  .btn-confirm-del { background: var(--major); color: #fff; border-color: var(--major); }
+  .btn-confirm-del:hover { background: #dc2626; }
+
+  /* ── REFRESH INDICATOR ── */
+  .refresh-dot {
+    width: 6px; height: 6px;
+    border-radius: 50%;
+    background: var(--safe);
+    display: inline-block;
+    margin-left: 8px;
+    opacity: 0;
+    transition: opacity 0.3s;
+  }
+  .refresh-dot.pulse { opacity: 1; animation: blink 0.6s ease forwards; }
+  @keyframes blink {
+    0%   { opacity: 1; }
+    100% { opacity: 0; }
+  }
+
+  /* ── OBSTACLE ALERT BANNER ── */
+  .obstacle-banner {
+    display: none;
+    align-items: center;
+    gap: 10px;
+    background: rgba(249,115,22,0.12);
+    border-bottom: 1px solid rgba(249,115,22,0.35);
+    padding: 8px 28px;
+    font-size: 0.78rem;
+    font-family: var(--mono);
+    color: var(--obstacle);
+    animation: slideDown 0.25s ease;
+  }
+  .obstacle-banner.visible { display: flex; }
+
+  @keyframes slideDown {
+    from { transform: translateY(-100%); opacity: 0; }
+    to   { transform: translateY(0);    opacity: 1; }
+  }
+
+  .obstacle-banner .ob-icon { font-size: 1rem; }
+  .obstacle-banner .ob-coords {
+    font-size: 0.72rem;
+    color: rgba(249,115,22,0.8);
+    background: rgba(249,115,22,0.1);
+    border: 1px solid rgba(249,115,22,0.25);
+    border-radius: 4px;
+    padding: 2px 8px;
+    font-family: var(--mono);
+  }
+  .obstacle-banner .ob-time { color: var(--muted); font-size: 0.7rem; margin-left: 4px; }
+  .obstacle-banner .ob-map-btn {
+    background: rgba(249,115,22,0.15);
+    border: 1px solid rgba(249,115,22,0.4);
+    color: var(--obstacle);
+    border-radius: 4px;
+    padding: 2px 10px;
+    font-size: 0.7rem;
+    font-family: var(--mono);
+    cursor: pointer;
+    transition: background 0.15s;
+  }
+  .obstacle-banner .ob-map-btn:hover { background: rgba(249,115,22,0.3); }
+  .obstacle-banner .ob-dismiss {
+    margin-left: auto;
+    background: transparent;
+    border: 1px solid rgba(249,115,22,0.4);
+    color: var(--obstacle);
+    border-radius: 4px;
+    padding: 2px 10px;
+    font-size: 0.7rem;
+    font-family: var(--mono);
+    cursor: pointer;
+    transition: background 0.15s;
+  }
+  .obstacle-banner .ob-dismiss:hover { background: rgba(249,115,22,0.2); }
+
+  @media (max-width: 600px) {
+    header, .toolbar, main { padding-left: 16px; padding-right: 16px; }
+    .lb-file { display: none; }
+    .stats { gap: 4px; }
+    .stat-pill { padding: 5px 8px; gap: 5px; }
+  }
+
+  /* ── MOTOR BUTTONS ── */
+  .btn-motor {
+    padding: 6px 16px;
+    font-size: 0.75rem;
+    font-family: var(--font);
+    font-weight: 600;
+    border-radius: 6px;
+    cursor: pointer;
+    border: 1px solid;
+    transition: background 0.15s, color 0.15s;
+  }
+  #btn-start { background: transparent; color: var(--safe);  border-color: var(--safe); }
+  #btn-start:hover  { background: var(--safe);  color: #000; }
+  #btn-start.active { background: var(--safe);  color: #000; }
+  #btn-stop  { background: transparent; color: var(--major); border-color: var(--major); }
+  #btn-stop:hover   { background: var(--major); color: #fff; }
+  #btn-stop.active  { background: var(--major); color: #fff; }
+  #btn-stop:disabled, #btn-start:disabled { opacity: 0.5; cursor: not-allowed; }
+
+  /* ── PWM SPEED CONTROL ── */
+  .pwm-group {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    background: var(--bg);
+    border: 1px solid var(--border2);
+    border-radius: 6px;
+    padding: 4px 10px;
+  }
+  .pwm-group label {
+    font-size: 0.68rem;
+    font-family: var(--mono);
+    color: var(--muted);
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+    white-space: nowrap;
+  }
+  .pwm-group input[type=number] {
+    width: 56px;
+    padding: 3px 6px;
+    font-size: 0.78rem;
+    font-family: var(--mono);
+    background: var(--surface);
+    border: 1px solid var(--border2);
+    border-radius: 4px;
+    color: var(--text);
+    text-align: center;
+    outline: none;
+    -moz-appearance: textfield;
+  }
+  .pwm-group input[type=number]::-webkit-inner-spin-button,
+  .pwm-group input[type=number]::-webkit-outer-spin-button { -webkit-appearance: none; }
+  .pwm-group input[type=number]:focus { border-color: var(--safe); }
+  .pwm-group input[type=number].invalid { border-color: var(--major); }
+  .btn-pwm-set {
+    padding: 3px 10px;
+    font-size: 0.72rem;
+    font-family: var(--font);
+    font-weight: 600;
+    background: transparent;
+    color: var(--safe);
+    border: 1px solid var(--safe);
+    border-radius: 4px;
+    cursor: pointer;
+    transition: background 0.15s, color 0.15s;
+    white-space: nowrap;
+  }
+  .btn-pwm-set:hover { background: var(--safe); color: #000; }
+  .btn-pwm-set:disabled { opacity: 0.5; cursor: not-allowed; }
+  .pwm-val-display {
+    font-size: 0.68rem;
+    font-family: var(--mono);
+    color: var(--muted);
+    white-space: nowrap;
+  }
+
+  /* ── REVERSE GROUP (amber) — reverse speed + back delay ── */
+  .rev-cluster {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    background: rgba(245,158,11,0.07);
+    border: 1px solid rgba(245,158,11,0.35);
+    border-radius: 8px;
+    padding: 4px 8px;
+  }
+  .rev-cluster-label {
+    font-size: 0.6rem;
+    font-family: var(--mono);
+    color: var(--minor);
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+    writing-mode: vertical-rl;
+    transform: rotate(180deg);
+    padding: 2px 0;
+    opacity: 0.8;
+    user-select: none;
+  }
+  .rev-cluster .pwm-group {
+    border-color: rgba(245,158,11,0.25);
+    background: rgba(245,158,11,0.05);
+  }
+  .rev-cluster .pwm-group label { color: var(--minor); opacity: 0.85; }
+  .rev-cluster .pwm-group input[type=number]:focus { border-color: var(--minor); }
+  .rev-cluster .btn-pwm-set {
+    color: var(--minor);
+    border-color: var(--minor);
+  }
+  .rev-cluster .btn-pwm-set:hover { background: var(--minor); color: #000; }
+
+  /* ── FORWARD GROUP (violet) — forward speed + forward delay ── */
+  .fwd-cluster {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    background: rgba(168,85,247,0.07);
+    border: 1px solid rgba(168,85,247,0.35);
+    border-radius: 8px;
+    padding: 4px 8px;
+  }
+  .fwd-cluster-label {
+    font-size: 0.6rem;
+    font-family: var(--mono);
+    color: var(--right);
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+    writing-mode: vertical-rl;
+    transform: rotate(180deg);
+    padding: 2px 0;
+    opacity: 0.8;
+    user-select: none;
+  }
+  .fwd-cluster .pwm-group {
+    border-color: rgba(168,85,247,0.25);
+    background: rgba(168,85,247,0.05);
+  }
+  .fwd-cluster .pwm-group label { color: var(--right); opacity: 0.85; }
+  .fwd-cluster .pwm-group input[type=number]:focus { border-color: var(--right); }
+  .fwd-cluster .btn-pwm-set {
+    color: var(--right);
+    border-color: var(--right);
+  }
+  .fwd-cluster .btn-pwm-set:hover { background: var(--right); color: #fff; }
+
+  /* ── RESET BUTTON ── */
+  .btn-reset {
+    padding: 6px 12px;
+    font-size: 0.72rem;
+    font-family: var(--font);
+    font-weight: 600;
+    background: transparent;
+    color: var(--muted);
+    border: 1px solid var(--border2);
+    border-radius: 6px;
+    cursor: pointer;
+    transition: background 0.15s, color 0.15s, border-color 0.15s;
+    white-space: nowrap;
+  }
+  .btn-reset:hover { background: var(--border2); color: var(--text); border-color: var(--text); }
+
+  /* ── MAP TAB STYLES ── */
+  #map-view { display: none; }
+  #captures-view { display: block; }
+
+  .map-toolbar {
+    background: var(--surface);
+    border-bottom: 1px solid var(--border);
+    padding: 10px 28px;
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    flex-wrap: wrap;
+  }
+
+  .map-legend {
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    font-size: 0.72rem;
+    font-family: var(--mono);
+  }
+
+  .legend-item {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+
+  .legend-dot {
+    width: 12px; height: 12px;
+    border-radius: 50%;
+    border: 2px solid rgba(255,255,255,0.2);
+  }
+
+  .legend-dot.major    { background: #ef4444; box-shadow: 0 0 6px #ef4444; }
+  .legend-dot.minor    { background: #f59e0b; box-shadow: 0 0 6px #f59e0b; }
+  .legend-dot.obstacle { background: #f97316; box-shadow: 0 0 6px #f97316; border-radius: 2px; transform: rotate(45deg); }
+
+  .map-wrap {
+    padding: 20px 28px;
+    height: calc(100vh - 200px);
+    min-height: 500px;
+  }
+
+  #map-container {
+    width: 100%;
+    height: 100%;
+    border-radius: 10px;
+    border: 1px solid var(--border2);
+    overflow: hidden;
+    background: var(--surface);
+    position: relative;
+  }
+
+  #map-iframe {
+    width: 100%;
+    height: 100%;
+    border: none;
+    display: block;
+  }
+
+  .map-empty {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    height: 100%;
+    color: var(--muted);
+    font-family: var(--mono);
+    font-size: 0.82rem;
+    gap: 12px;
+  }
+
+  .map-empty span { font-size: 2rem; }
+
+  /* Map side table */
+  .map-layout {
+    display: flex;
+    height: 100%;
+    gap: 16px;
+  }
+
+  .map-side {
+    width: 300px;
+    flex-shrink: 0;
+    background: var(--surface);
+    border: 1px solid var(--border2);
+    border-radius: 10px;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+  }
+
+  .map-side-header {
+    padding: 12px 16px;
+    border-bottom: 1px solid var(--border);
+    font-size: 0.72rem;
+    font-family: var(--mono);
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+    color: var(--muted);
+    flex-shrink: 0;
+  }
+
+  .map-side-list {
+    overflow-y: auto;
+    flex: 1;
+  }
+
+  .map-side-list::-webkit-scrollbar { width: 4px; }
+  .map-side-list::-webkit-scrollbar-track { background: transparent; }
+  .map-side-list::-webkit-scrollbar-thumb { background: var(--border2); border-radius: 2px; }
+
+  .map-point-row {
+    padding: 10px 16px;
+    border-bottom: 1px solid var(--border);
+    cursor: pointer;
+    transition: background 0.1s;
+    display: flex;
+    align-items: flex-start;
+    gap: 10px;
+  }
+
+  .map-point-row:hover { background: var(--border); }
+  .map-point-row.active { background: var(--border2); }
+
+  .map-point-indicator {
+    width: 10px; height: 10px;
+    border-radius: 50%;
+    margin-top: 3px;
+    flex-shrink: 0;
+  }
+
+  .map-point-indicator.major    { background: var(--major);    box-shadow: 0 0 5px var(--major); }
+  .map-point-indicator.minor    { background: var(--minor);    box-shadow: 0 0 5px var(--minor); }
+  .map-point-indicator.obstacle { background: var(--obstacle); box-shadow: 0 0 5px var(--obstacle); border-radius: 2px; transform: rotate(45deg); }
+
+  .map-point-sev.major    { color: var(--major); }
+  .map-point-sev.minor    { color: var(--minor); }
+  .map-point-sev.obstacle { color: var(--obstacle); }
+
+  .map-point-info { flex: 1; min-width: 0; }
+
+  .map-point-sev {
+    font-size: 0.7rem;
+    font-weight: 600;
+    font-family: var(--mono);
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+  }
+
+  .map-point-sev.major { color: var(--major); }
+  .map-point-sev.minor { color: var(--minor); }
+
+  .map-point-coords {
+    font-size: 0.63rem;
+    font-family: var(--mono);
+    color: var(--muted);
+    margin-top: 2px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .map-point-time {
+    font-size: 0.62rem;
+    font-family: var(--mono);
+    color: var(--muted);
+    margin-top: 1px;
+  }
+
+  .map-point-conf {
+    font-size: 0.62rem;
+    font-family: var(--mono);
+    color: var(--muted);
+    white-space: nowrap;
+    margin-top: 3px;
+  }
+
+  /* Export button */
+  .btn-export {
+    padding: 6px 14px;
+    font-size: 0.75rem;
+    font-family: var(--font);
+    font-weight: 600;
+    background: transparent;
+    color: var(--safe);
+    border: 1px solid var(--safe);
+    border-radius: 6px;
+    cursor: pointer;
+    transition: background 0.15s, color 0.15s;
+    text-decoration: none;
+    display: inline-block;
+  }
+
+  .btn-export:hover { background: var(--safe); color: #000; }
+
+  /* Map filter sev */
+  #map-sev-filter {
+    padding: 5px 10px;
+    font-size: 0.75rem;
+    font-family: var(--font);
+    background: var(--bg);
+    border: 1px solid var(--border2);
+    border-radius: 6px;
+    color: var(--text);
+    cursor: pointer;
+    outline: none;
+  }
+
+  .map-count-badge {
+    font-size: 0.68rem;
+    font-family: var(--mono);
+    color: var(--muted);
+    background: var(--border);
+    padding: 2px 8px;
+    border-radius: 10px;
+  }
+
+  @media (max-width: 800px) {
+    .map-side { display: none; }
+    .map-wrap { padding: 12px 16px; }
+  }
+</style>
+</head>
+<body>
+
+<!-- HEADER -->
+<header>
+  <div class="header-left">
+    <h1>Railway Crack Detection <span class="refresh-dot" id="rdot"></span></h1>
+    <p>Rover inspection · real-time capture log</p>
+  </div>
+  <div class="stats">
+    <div class="stat-pill">
+      <span class="dot dot-left"></span>
+      <span class="val" id="s-left">–</span>
+      <span class="lbl">Left</span>
+    </div>
+    <div class="stat-pill">
+      <span class="dot dot-right"></span>
+      <span class="val" id="s-right">–</span>
+      <span class="lbl">Right</span>
+    </div>
+    <div class="stat-pill">
+      <span class="dot dot-major"></span>
+      <span class="val" id="s-major">–</span>
+      <span class="lbl">Major</span>
+    </div>
+    <div class="stat-pill">
+      <span class="dot dot-minor"></span>
+      <span class="val" id="s-minor">–</span>
+      <span class="lbl">Minor</span>
+    </div>
+    <div class="stat-pill">
+      <span class="dot dot-total"></span>
+      <span class="val" id="s-total">–</span>
+      <span class="lbl">Total</span>
+    </div>
+    <div class="stat-pill">
+      <span class="dot dot-obstacle"></span>
+      <span class="val" id="s-obstacle">–</span>
+      <span class="lbl">Obstacles</span>
+    </div>
+  </div>
+</header>
+
+<!-- NAV TABS -->
+<div class="nav-tabs">
+  <button class="nav-tab active" id="tab-captures" onclick="switchTab('captures')">📷 Captures</button>
+  <button class="nav-tab"        id="tab-map"      onclick="switchTab('map')">🗺 GPS Map</button>
+</div>
+
+<!-- OBSTACLE ALERT BANNER -->
+<div class="obstacle-banner" id="obstacle-banner">
+  <span class="ob-icon">⚠️</span>
+  <span><strong>OBSTACLE DETECTED</strong> — Rover halted</span>
+  <span class="ob-coords" id="ob-coords"></span>
+  <span class="ob-time" id="ob-time"></span>
+  <button class="ob-map-btn" id="ob-map-btn" onclick="goToObstacleOnMap()">📍 View on Map</button>
+  <button class="ob-dismiss" onclick="dismissObstacle()">Dismiss</button>
+</div>
+
+<!-- ═══════════════════════════════════════════════
+     CAPTURES VIEW
+     ═══════════════════════════════════════════════ -->
+<div id="captures-view">
+
+  <!-- TOOLBAR -->
+  <div class="toolbar">
+
+    <div class="toolbar-group">
+      <label>Lane</label>
+      <div class="tab-group" id="lane-tabs">
+        <button class="active" data-val="all"   onclick="setFilter('lane',this)">All</button>
+        <button class="t-left"  data-val="left"  onclick="setFilter('lane',this)">Left</button>
+        <button class="t-right" data-val="right" onclick="setFilter('lane',this)">Right</button>
+      </div>
+    </div>
+
+    <div class="toolbar-group">
+      <label>Severity</label>
+      <div class="tab-group" id="sev-tabs">
+        <button class="active"  data-val="all"   onclick="setFilter('sev',this)">All</button>
+        <button class="t-major" data-val="major"  onclick="setFilter('sev',this)">Major</button>
+        <button class="t-minor" data-val="minor"  onclick="setFilter('sev',this)">Minor</button>
+
+      </div>
+    </div>
+
+    <div class="toolbar-group">
+      <label>Sort</label>
+      <select id="sel-sort" onchange="load()">
+        <option value="time">Newest first</option>
+        <option value="time_asc">Oldest first</option>
+        <option value="severity">By severity</option>
+        <option value="lane">By lane</option>
+      </select>
+    </div>
+
+    <div class="toolbar-group" style="margin-left:auto; display:flex; gap:8px; align-items:center; flex-wrap:wrap;">
+
+      <!-- Forward cluster (violet) — speed first, then delay ms -->
+      <div class="fwd-cluster">
+        <span class="fwd-cluster-label">Forward</span>
+        <div class="pwm-group">
+          <label>Speed</label>
+          <input type="number" id="pwm-input" min="0" max="255" value="130"
+                 oninput="validatePwm(this)" onkeydown="if(event.key==='Enter')setPwm()"/>
+          <span class="pwm-val-display">/ 255</span>
+          <button class="btn-pwm-set" id="btn-pwm-set" onclick="setPwm()">Set</button>
+        </div>
+        <div class="pwm-group">
+          <label>Delay ms</label>
+          <input type="number" id="fwd-input" min="0" max="5000" value="1100"
+                 oninput="validateDelay(this,'btn-fwd-set')" onkeydown="if(event.key==='Enter')setDelay('D','fwd-input','btn-fwd-set','fwd-label')"/>
+          <span class="pwm-val-display" id="fwd-label"></span>
+          <button class="btn-pwm-set" id="btn-fwd-set" onclick="setDelay('D','fwd-input','btn-fwd-set','fwd-label')">Set</button>
+        </div>
+      </div>
+
+      <!-- Reverse cluster (amber) — reverse speed + delay ms -->
+      <div class="rev-cluster">
+        <span class="rev-cluster-label">Reverse</span>
+        <div class="pwm-group">
+          <label>Speed</label>
+          <input type="number" id="rev-input" min="0" max="255" value="255"
+                 oninput="validateRevSpeed(this)" onkeydown="if(event.key==='Enter')setRevSpeed()"/>
+          <span class="pwm-val-display">/ 255</span>
+          <button class="btn-pwm-set" id="btn-rev-set" onclick="setRevSpeed()">Set</button>
+        </div>
+        <div class="pwm-group">
+          <label>Delay ms</label>
+          <input type="number" id="bwd-input" min="0" max="5000" value="600"
+                 oninput="validateDelay(this,'btn-bwd-set')" onkeydown="if(event.key==='Enter')setDelay('B','bwd-input','btn-bwd-set','bwd-label')"/>
+          <span class="pwm-val-display" id="bwd-label"></span>
+          <button class="btn-pwm-set" id="btn-bwd-set" onclick="setDelay('B','bwd-input','btn-bwd-set','bwd-label')">Set</button>
+        </div>
+      </div>
+
+      <!-- Reset to defaults -->
+      <button class="btn-reset" id="btn-reset" onclick="resetDefaults()">↺ Reset</button>
+
+      <button class="btn-motor" id="btn-start" onclick="motorStart()">▶ Start</button>
+      <button class="btn-motor" id="btn-stop"  onclick="motorStop()">⏹ Stop</button>
+    </div>
+
+    <div class="toolbar-right">
+      <button class="btn-clear" onclick="confirmClear()">🗑 Clear All</button>
+    </div>
+
+  </div>
+
+  <!-- MAIN CONTENT -->
+  <main id="main">
+    <p class="status-msg">Loading...</p>
+  </main>
+
+</div><!-- /captures-view -->
+
+
+<!-- ═══════════════════════════════════════════════
+     MAP VIEW
+     ═══════════════════════════════════════════════ -->
+<div id="map-view">
+
+  <!-- MAP TOOLBAR -->
+  <div class="map-toolbar">
+    <div class="map-legend">
+      <span class="legend-item"><span class="legend-dot major"></span> Major crack</span>
+      <span class="legend-item"><span class="legend-dot minor"></span> Minor crack</span>
+      <span class="legend-item"><span class="legend-dot obstacle"></span> Obstacle</span>
+    </div>
+
+    <div class="toolbar-group" style="margin-left:12px;">
+      <label>Filter</label>
+      <select id="map-sev-filter" onchange="renderMap()">
+        <option value="all">All</option>
+        <option value="major">Major only</option>
+        <option value="minor">Minor only</option>
+        <option value="obstacle">Obstacles only</option>
+      </select>
+    </div>
+
+    <span class="map-count-badge" id="map-count-badge">– points</span>
+
+    <div style="margin-left:auto;">
+      <a class="btn-export" href="/api/map/export" download="crack_log.csv">⬇ Export CSV</a>
+    </div>
+  </div>
+
+  <!-- MAP LAYOUT -->
+  <div class="map-wrap">
+    <div class="map-layout">
+
+      <!-- Side list -->
+      <div class="map-side">
+        <div class="map-side-header">Detection Log</div>
+        <div class="map-side-list" id="map-side-list">
+          <div style="padding:20px;color:var(--muted);font-size:0.78rem;font-family:var(--mono);">Loading…</div>
+        </div>
+      </div>
+
+      <!-- Map -->
+      <div id="map-container">
+        <div class="map-empty" id="map-empty-msg">
+          <span>📍</span>
+          <div>No GPS data yet.</div>
+          <div style="font-size:0.72rem;opacity:0.6;">Points will appear here as the rover scans.</div>
+        </div>
+        <iframe id="map-iframe" style="display:none;"></iframe>
+      </div>
+
+    </div>
+  </div>
+
+</div><!-- /map-view -->
+
+
+<!-- LIGHTBOX -->
+<div class="lb" id="lb" onclick="if(event.target===this)closeLb()">
+  <div class="lb-box">
+    <button class="lb-close" onclick="closeLb()">✕</button>
+    <img id="lb-img" src="" alt=""/>
+    <div class="lb-footer">
+      <span id="lb-lane-b"></span>
+      <span id="lb-sev-b"></span>
+      <span id="lb-counts-b"></span>
+      <span id="lb-time-b"></span>
+      <span class="lb-file" id="lb-file-b"></span>
+    </div>
+  </div>
+</div>
+
+<!-- CONFIRM CLEAR MODAL -->
+<div class="confirm-overlay" id="confirm-overlay">
+  <div class="confirm-box">
+    <h3>Clear All Images?</h3>
+    <p>This will permanently delete all captured images from both left and right lanes. This cannot be undone.</p>
+    <div class="confirm-btns">
+      <button class="btn-cancel" onclick="closeConfirm()">Cancel</button>
+      <button class="btn-confirm-del" onclick="doClear()">Delete All</button>
+    </div>
+  </div>
+</div>
+
+<script>
+  // ══════════════════════════════════════════════════
+  //  TAB SWITCHING
+  // ══════════════════════════════════════════════════
+  let activeTab = 'captures';
+
+  function switchTab(tab) {
+    activeTab = tab;
+    document.getElementById('captures-view').style.display = tab === 'captures' ? 'block' : 'none';
+    document.getElementById('map-view').style.display      = tab === 'map'      ? 'block' : 'none';
+    document.getElementById('tab-captures').classList.toggle('active', tab === 'captures');
+    document.getElementById('tab-map').classList.toggle('active',      tab === 'map');
+    if (tab === 'map') loadMap();
+  }
+
+  // ══════════════════════════════════════════════════
+  //  CAPTURES TAB
+  // ══════════════════════════════════════════════════
+  const state = { lane: 'all', sev: 'all' };
+
+  function setFilter(type, btn) {
+    const group = type === 'lane' ? 'lane-tabs' : 'sev-tabs';
+    document.querySelectorAll(`#${group} button`).forEach(b => b.classList.remove('active'));
+    btn.classList.add('active');
+    state[type] = btn.dataset.val;
+    load();
+  }
+
+  async function load() {
+    const sort = document.getElementById('sel-sort').value;
+    try {
+      const res  = await fetch(`/api/images?lane=${state.lane}&severity=${state.sev}&sort=${sort}`);
+      const data = await res.json();
+
+      document.getElementById('s-left').textContent  = data.left;
+      document.getElementById('s-right').textContent = data.right;
+      document.getElementById('s-major').textContent = data.major;
+      document.getElementById('s-minor').textContent = data.minor;
+      document.getElementById('s-total').textContent = data.total;
+
+      const rdot = document.getElementById('rdot');
+      rdot.classList.remove('pulse');
+      void rdot.offsetWidth;
+      rdot.classList.add('pulse');
+
+      const main = document.getElementById('main');
+
+      if (data.images.length === 0) {
+        main.innerHTML = '<p class="status-msg">No captures found.</p>';
+        return;
+      }
+
+      if (state.lane === 'all') {
+        const left  = data.images.filter(i => i.lane === 'left');
+        const right = data.images.filter(i => i.lane === 'right');
+
+        if (left.length === 0 && right.length === 0) {
+          main.innerHTML = '<p class="status-msg">No captures found.</p>';
+          return;
+        }
+
+        // Side-by-side: left col | right col
+        main.innerHTML = `
+          <div class="lanes-split">
+            <div class="lane-col">
+              ${left.length ? renderSection('Left Lane', 'left', left) : '<p class="status-msg" style="padding:32px 0;">No left captures.</p>'}
+            </div>
+            <div class="lane-col">
+              ${right.length ? renderSection('Right Lane', 'right', right) : '<p class="status-msg" style="padding:32px 0;">No right captures.</p>'}
+            </div>
+          </div>`;
+      } else {
+        const title = state.lane === 'left' ? 'Left Lane' : 'Right Lane';
+        main.innerHTML = renderSection(title, state.lane, data.images);
+      }
+
+    } catch(e) {
+      document.getElementById('main').innerHTML =
+        '<p class="status-msg">Could not connect to server.</p>';
+    }
+  }
+
+  function renderSection(title, lane, imgs) {
+    const cards = imgs.map((img, i) => renderCard(img, i)).join('');
+    return `
+      <div class="lane-section">
+        <div class="lane-header">
+          <span class="dot dot-${lane}" style="width:8px;height:8px;border-radius:50%;display:inline-block;"></span>
+          <h2>${title}</h2>
+          <span class="lane-count">${imgs.length} image${imgs.length !== 1 ? 's' : ''}</span>
+        </div>
+        <div class="grid">${cards}</div>
+      </div>`;
+  }
+
+  function sevLabel(sev) {
+    if (sev === 'major') return 'Major';
+    if (sev === 'minor') return 'Minor';
+    return 'Unknown';
+  }
+
+  function renderCard(img, i) {
+    const src   = `/captures/${img.lane}/${img.filename}`;
+    const delay = Math.min(i * 35, 350);
+    const counts = (img.severity !== 'none' && img.severity !== 'unknown')
+      ? `<span class="badge b-count">m:${img.minor} M:${img.major}</span>`
+      : '';
+
+    return `
+      <div class="card sev-${img.severity}" style="animation-delay:${delay}ms"
+           onclick="openLb('${src}','${img.lane}','${img.severity}','${img.display_time}','${img.filename}',${img.minor},${img.major})">
+        <img src="${src}" loading="lazy" onerror="this.style.background='#1e2330'"/>
+        <div class="card-body">
+          <div class="card-row">
+            <span class="badge b-${img.lane}">${img.lane === 'left' ? 'Left' : 'Right'}</span>
+            <span class="badge b-${img.severity}">${sevLabel(img.severity)}</span>
+            ${counts}
+          </div>
+          <div class="card-time">${img.display_time}</div>
+        </div>
+      </div>`;
+  }
+
+  // ── LIGHTBOX ──
+  function openLb(src, lane, sev, time, file, minor, major) {
+    document.getElementById('lb-img').src = src;
+    document.getElementById('lb-time-b').textContent = time;
+    document.getElementById('lb-file-b').textContent = file;
+
+    const lb = document.getElementById('lb-lane-b');
+    lb.textContent = lane === 'left' ? 'Left Lane' : 'Right Lane';
+    lb.className = `badge b-${lane}`;
+
+    const sb = document.getElementById('lb-sev-b');
+    sb.textContent = sevLabel(sev);
+    sb.className = `badge b-${sev}`;
+
+    const cb = document.getElementById('lb-counts-b');
+    cb.textContent = (sev !== 'none' && sev !== 'unknown') ? `Minor: ${minor}  Major: ${major}` : '';
+    cb.className = 'badge b-count';
+
+    document.getElementById('lb').classList.add('open');
+  }
+
+  function closeLb() {
+    document.getElementById('lb').classList.remove('open');
+    document.getElementById('lb-img').src = '';
+  }
+
+  // ── CLEAR ──
+  function confirmClear() {
+    document.getElementById('confirm-overlay').classList.add('open');
+  }
+
+  function closeConfirm() {
+    document.getElementById('confirm-overlay').classList.remove('open');
+  }
+
+  async function doClear() {
+    closeConfirm();
+    const btn = document.querySelector('.btn-clear');
+    btn.textContent = 'Deleting...';
+    btn.disabled = true;
+
+    try {
+      const res = await fetch('/api/clear', { method: 'POST' });
+      if (!res.ok) throw new Error('Server error');
+      const data = await res.json();
+      btn.textContent = `✓ Cleared ${data.deleted} image${data.deleted !== 1 ? 's' : ''}`;
+      btn.style.color = 'var(--safe)';
+      btn.style.borderColor = 'var(--safe)';
+      setTimeout(() => {
+        btn.textContent = '🗑 Clear All';
+        btn.style.color = '';
+        btn.style.borderColor = '';
+        btn.disabled = false;
+      }, 2500);
+
+      // Refresh captures
+      load();
+
+      // Reset map immediately so stale points disappear right away,
+      // then fetch fresh (empty) data from server
+      mapPoints      = [];
+      obstaclePoints = [];
+      renderMap();
+      loadMap();
+
+    } catch(e) {
+      btn.textContent = '✕ Server offline';
+      btn.style.color = 'var(--muted)';
+      btn.style.borderColor = 'var(--muted)';
+      setTimeout(() => {
+        btn.textContent = '🗑 Clear All';
+        btn.style.color = '';
+        btn.style.borderColor = '';
+        btn.disabled = false;
+      }, 2500);
+    }
+  }
+
+  // ── MOTOR CONTROL ──
+  async function motorStart() {
+    const btn = document.getElementById('btn-start');
+    btn.disabled = true;
+    try {
+      const res = await fetch('/api/motor/start', { method: 'POST' });
+      if (!res.ok) throw new Error();
+      document.getElementById('btn-start').classList.add('active');
+      document.getElementById('btn-stop').classList.remove('active');
+    } catch(e) {
+      alert('Could not connect to server.');
+    }
+    btn.disabled = false;
+  }
+
+  async function motorStop() {
+    const btn = document.getElementById('btn-stop');
+    btn.disabled = true;
+    try {
+      const res = await fetch('/api/motor/stop', { method: 'POST' });
+      if (!res.ok) throw new Error();
+      document.getElementById('btn-stop').classList.add('active');
+      document.getElementById('btn-start').classList.remove('active');
+    } catch(e) {
+      alert('Could not connect to server.');
+    }
+    btn.disabled = false;
+  }
+
+  function validatePwm(input) {
+    const v = parseInt(input.value);
+    const invalid = isNaN(v) || v < 0 || v > 255;
+    input.classList.toggle('invalid', invalid);
+    document.getElementById('btn-pwm-set').disabled = invalid;
+  }
+
+  async function setPwm() {
+    const input = document.getElementById('pwm-input');
+    const v = parseInt(input.value);
+    if (isNaN(v) || v < 0 || v > 255) return;
+    const btn = document.getElementById('btn-pwm-set');
+    btn.disabled = true;
+    btn.textContent = '…';
+    try {
+      const res = await fetch('/api/motor/speed', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ pwm: v })
+      });
+      if (!res.ok) throw new Error();
+      btn.textContent = '✓';
+      setTimeout(() => { btn.textContent = 'Set'; btn.disabled = false; }, 1500);
+      return;
+    } catch(e) {
+      alert('Could not set speed.');
+    }
+    btn.textContent = 'Set';
+    btn.disabled = false;
+  }
+
+  function validateRevSpeed(input) {
+    const v = parseInt(input.value);
+    const invalid = isNaN(v) || v < 0 || v > 255;
+    input.classList.toggle('invalid', invalid);
+    document.getElementById('btn-rev-set').disabled = invalid;
+  }
+
+  async function setRevSpeed() {
+    const input = document.getElementById('rev-input');
+    const v = parseInt(input.value);
+    if (isNaN(v) || v < 0 || v > 255) return;
+    const btn = document.getElementById('btn-rev-set');
+    btn.disabled = true;
+    btn.textContent = '…';
+    try {
+      const res = await fetch('/api/motor/revspeed', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ pwm: v })
+      });
+      if (!res.ok) throw new Error();
+      btn.textContent = '✓';
+      setTimeout(() => { btn.textContent = 'Set'; btn.disabled = false; }, 1500);
+      return;
+    } catch(e) {
+      alert('Could not set reverse speed.');
+    }
+    btn.textContent = 'Set';
+    btn.disabled = false;
+  }
+
+  function validateDelay(input, btnId) {
+    const v = parseInt(input.value);
+    const invalid = isNaN(v) || v < 0 || v > 5000;
+    input.classList.toggle('invalid', invalid);
+    document.getElementById(btnId).disabled = invalid;
+  }
+
+  async function setDelay(prefix, inputId, btnId, labelId) {
+    const input = document.getElementById(inputId);
+    const v = parseInt(input.value);
+    if (isNaN(v) || v < 0 || v > 5000) return;
+    const btn = document.getElementById(btnId);
+    btn.disabled = true;
+    btn.textContent = '…';
+    try {
+      const res = await fetch('/api/motor/delay', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ prefix, value: v })
+      });
+      if (!res.ok) throw new Error();
+      const label = document.getElementById(labelId);
+      label.textContent = `✓ ${v}ms`;
+      setTimeout(() => { label.textContent = ''; }, 2000);
+    } catch(e) {
+      alert('Could not set delay.');
+    }
+    btn.textContent = 'Set';
+    btn.disabled = false;
+  }
+
+  // ── DEFAULTS ──
+  const DEFAULTS = { fwdSpeed: 130, fwdMs: 1100, revSpeed: 255, revMs: 600 };
+
+  async function resetDefaults() {
+    const btn = document.getElementById('btn-reset');
+    btn.disabled = true;
+    btn.textContent = '…';
+
+    // Update all input values visually first
+    document.getElementById('pwm-input').value = DEFAULTS.fwdSpeed;
+    document.getElementById('fwd-input').value = DEFAULTS.fwdMs;
+    document.getElementById('rev-input').value = DEFAULTS.revSpeed;
+    document.getElementById('bwd-input').value = DEFAULTS.revMs;
+    // Clear any invalid states
+    ['pwm-input','fwd-input','rev-input','bwd-input'].forEach(id => {
+      document.getElementById(id).classList.remove('invalid');
+    });
+
+    try {
+      await Promise.all([
+        fetch('/api/motor/speed',    { method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({ pwm: DEFAULTS.fwdSpeed }) }),
+        fetch('/api/motor/delay',    { method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({ prefix:'D', value: DEFAULTS.fwdMs }) }),
+        fetch('/api/motor/revspeed', { method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({ pwm: DEFAULTS.revSpeed }) }),
+        fetch('/api/motor/delay',    { method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({ prefix:'B', value: DEFAULTS.revMs }) }),
+      ]);
+      btn.textContent = '✓ Reset';
+      setTimeout(() => { btn.textContent = '↺ Reset'; btn.disabled = false; }, 1800);
+    } catch(e) {
+      alert('Could not reset defaults.');
+      btn.textContent = '↺ Reset';
+      btn.disabled = false;
+    }
+  }
+
+
+  // ══════════════════════════════════════════════════
+  //  MAP TAB
+  // ══════════════════════════════════════════════════
+  let mapPoints      = [];   // crack detections
+  let obstaclePoints = [];   // obstacle detections
+  let selectedPointIdx = null;
+
+  async function loadMap() {
+    try {
+      const [crackRes, obsRes] = await Promise.all([
+        fetch('/api/map'),
+        fetch('/api/obstacles')
+      ]);
+      const crackData = await crackRes.json();
+      const obsData   = await obsRes.json();
+
+      mapPoints      = crackData.points    || [];
+      obstaclePoints = obsData.points      || [];
+      renderMap();
+    } catch(e) {
+      document.getElementById('map-side-list').innerHTML =
+        '<div style="padding:20px;color:var(--muted);font-size:0.78rem;font-family:var(--mono);">Could not load map data.</div>';
+    }
+  }
+
+  function renderMap() {
+    const sevFilter = document.getElementById('map-sev-filter').value;
+
+    // Tag each point with its kind so we can render them differently
+    const taggedCracks    = mapPoints.map(p => ({ ...p, _kind: 'crack' }));
+    const taggedObstacles = obstaclePoints.map(p => ({ ...p, severity: 'obstacle', _kind: 'obstacle' }));
+
+    let allPoints = [...taggedCracks, ...taggedObstacles];
+
+    // Apply filter
+    const filtered = sevFilter === 'all'
+      ? allPoints
+      : allPoints.filter(p => p.severity === sevFilter);
+
+    document.getElementById('map-count-badge').textContent =
+      `${filtered.length} point${filtered.length !== 1 ? 's' : ''}`;
+
+    // ── Side list ──
+    const list = document.getElementById('map-side-list');
+    if (filtered.length === 0) {
+      list.innerHTML = '<div style="padding:20px;color:var(--muted);font-size:0.78rem;font-family:var(--mono);">No points to display.</div>';
+    } else {
+      list.innerHTML = filtered.map((p, i) => {
+        const isObs   = p._kind === 'obstacle';
+        const label   = isObs ? 'OBSTACLE' : p.severity.toUpperCase();
+        const conf    = (!isObs && p.confidence) ? (parseFloat(p.confidence)*100).toFixed(1)+'%' : '';
+        const subInfo = isObs
+          ? `<div class="map-point-time">Rover halted</div>`
+          : `<div class="map-point-time">${p.timestamp || '–'}</div>`;
+        return `
+          <div class="map-point-row ${selectedPointIdx === i ? 'active' : ''}" onclick="focusPoint(${i})" id="mpr-${i}">
+            <span class="map-point-indicator ${p.severity}"></span>
+            <div class="map-point-info">
+              <div class="map-point-sev ${p.severity}">${label}</div>
+              <div class="map-point-coords">${p.lat.toFixed(6)}, ${p.lon.toFixed(6)}</div>
+              <div class="map-point-time">${p.timestamp || '–'}</div>
+              ${isObs ? '<div class="map-point-time" style="color:#f97316;font-size:0.6rem;">⚠ Obstacle</div>' : ''}
+            </div>
+            <div class="map-point-conf">${conf}</div>
+          </div>`;
+      }).join('');
+    }
+
+    // ── Build iframe map ──
+    if (filtered.length === 0) {
+      document.getElementById('map-empty-msg').style.display = 'flex';
+      document.getElementById('map-iframe').style.display    = 'none';
+      return;
+    }
+
+    document.getElementById('map-empty-msg').style.display = 'none';
+    document.getElementById('map-iframe').style.display    = 'block';
+
+    const avgLat = filtered.reduce((s,p) => s + p.lat, 0) / filtered.length;
+    const avgLon = filtered.reduce((s,p) => s + p.lon, 0) / filtered.length;
+
+    const markersJs = filtered.map((p, i) => {
+      const isObs = p._kind === 'obstacle';
+      const ts    = (p.timestamp || '–').replace(/'/g, "\\'");
+
+      if (isObs) {
+        // Orange diamond marker for obstacles
+        return `
+        var icon${i} = L.divIcon({
+          className: '',
+          html: '<div style="width:16px;height:16px;background:#f97316;border:2px solid rgba(255,255,255,0.8);box-shadow:0 0 10px #f9731666,0 2px 6px rgba(0,0,0,0.5);transform:rotate(45deg);border-radius:2px;"></div>',
+          iconSize: [16,16],
+          iconAnchor: [8,8],
+          popupAnchor: [0,-12]
+        });
+        L.marker([${p.lat}, ${p.lon}], {icon: icon${i}})
+          .addTo(map)
+          .bindPopup('<div style="font-family:monospace;font-size:12px;min-width:200px;">' +
+            '<b style="color:#f97316;">⚠ OBSTACLE DETECTED</b><br>' +
+            '<span style="color:#888;">Time:</span> ${ts}<br>' +
+            '<span style="color:#888;">Lat:</span> ${p.lat.toFixed(6)}<br>' +
+            '<span style="color:#888;">Lon:</span> ${p.lon.toFixed(6)}<br>' +
+            '<span style="color:#f97316;font-size:11px;">Rover halted at this location</span>' +
+          '</div>');`;
+      } else {
+        // Existing crack markers (red = major, amber = minor)
+        const color = p.severity === 'major' ? '#ef4444' : '#f59e0b';
+        const glow  = p.severity === 'major' ? '#ef444466' : '#f59e0b66';
+        const conf  = p.confidence ? (parseFloat(p.confidence)*100).toFixed(1)+'%' : 'N/A';
+        const lane  = p.lane || '–';
+        return `
+        var icon${i} = L.divIcon({
+          className: '',
+          html: '<div style="width:16px;height:16px;border-radius:50%;background:${color};border:2px solid rgba(255,255,255,0.7);box-shadow:0 0 8px ${glow},0 2px 6px rgba(0,0,0,0.5);"></div>',
+          iconSize: [16,16],
+          iconAnchor: [8,8],
+          popupAnchor: [0,-10]
+        });
+        L.marker([${p.lat}, ${p.lon}], {icon: icon${i}})
+          .addTo(map)
+          .bindPopup('<div style="font-family:monospace;font-size:12px;min-width:200px;">' +
+            '<b style="color:${color};text-transform:uppercase;">${p.severity} Crack</b><br>' +
+            '<span style="color:#888;">Time:</span> ${ts}<br>' +
+            '<span style="color:#888;">Lane:</span> ${lane}<br>' +
+            '<span style="color:#888;">Conf:</span> ${conf}<br>' +
+            '<span style="color:#888;">Lat:</span> ${p.lat.toFixed(6)}<br>' +
+            '<span style="color:#888;">Lon:</span> ${p.lon.toFixed(6)}' +
+          '</div>');`;
+      }
+    }).join('\n');
+
+    const iframeHTML = `<!DOCTYPE html>
+<html>
+<head>
+<meta charset="UTF-8"/>
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css"/>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"><\/script>
+<style>
+  body { margin:0; padding:0; background:#0d0f12; }
+  #map { width:100%; height:100vh; }
+  .leaflet-popup-content-wrapper { background:#1e2330; color:#e2e8f0; border:1px solid #262c3a; border-radius:8px; box-shadow:0 8px 24px rgba(0,0,0,0.5); }
+  .leaflet-popup-tip { background:#1e2330; }
+  .leaflet-popup-close-button { color:#64748b !important; }
+</style>
+</head>
+<body>
+<div id="map"></div>
+<script>
+  var map = L.map('map', {
+    center: [${avgLat}, ${avgLon}],
+    zoom: 16,
+    preferCanvas: true
+  });
+
+  L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+    attribution: '© OpenStreetMap contributors',
+    maxZoom: 19
+  }).addTo(map);
+
+  ${markersJs}
+<\/script>
+</body>
+</html>`;
+
+    const blob = new Blob([iframeHTML], { type: 'text/html' });
+    const oldSrc = document.getElementById('map-iframe').src;
+    if (oldSrc && oldSrc.startsWith('blob:')) URL.revokeObjectURL(oldSrc);
+    document.getElementById('map-iframe').src = URL.createObjectURL(blob);
+  }
+
+  function focusPoint(idx) {
+    selectedPointIdx = idx;
+    // Highlight row
+    document.querySelectorAll('.map-point-row').forEach((r,i) => {
+      r.classList.toggle('active', i === idx);
+    });
+    // Re-render to open correct popup — for now just scroll the row into view
+    document.getElementById(`mpr-${idx}`)?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+  }
+
+
+  // ── KEYBOARD ──
+  document.addEventListener('keydown', e => {
+    if (e.key === 'Escape') { closeLb(); closeConfirm(); }
+  });
+
+  // ── AUTO REFRESH ──
+  load();
+  setInterval(load, 10000);
+  setInterval(() => { if (activeTab === 'map') loadMap(); }, 15000);
+
+  // ── OBSTACLE POLLING ──
+  let lastObstacleTimestamp = null;
+  let obstacleDismissed     = false;
+  let latestObstaclePoint   = null;
+
+  async function pollObstacles() {
+    try {
+      const res  = await fetch('/api/obstacles');
+      const data = await res.json();
+      document.getElementById('s-obstacle').textContent = data.total ?? 0;
+
+      const latestRes  = await fetch('/api/obstacles/latest');
+      const latestData = await latestRes.json();
+
+      if (latestData.obstacle) {
+        const obs = latestData.obstacle;
+        latestObstaclePoint = obs;
+
+        // Show banner whenever a new obstacle arrives (different timestamp)
+        if (obs.timestamp !== lastObstacleTimestamp) {
+          lastObstacleTimestamp = obs.timestamp;
+          obstacleDismissed     = false;
+        }
+
+        if (!obstacleDismissed) {
+          const lat = parseFloat(obs.latitude);
+          const lon = parseFloat(obs.longitude);
+          const hasCoords = !isNaN(lat) && !isNaN(lon) && !(lat === 0 && lon === 0);
+
+          document.getElementById('ob-coords').textContent =
+            hasCoords ? `📍 ${lat.toFixed(6)}, ${lon.toFixed(6)}` : '';
+          document.getElementById('ob-time').textContent =
+            obs.timestamp ? `· ${obs.timestamp}` : '';
+          document.getElementById('obstacle-banner').classList.add('visible');
+        }
+      }
+    } catch(e) {
+      // server offline — silently skip
+    }
+  }
+
+  function dismissObstacle() {
+    obstacleDismissed = true;
+    document.getElementById('obstacle-banner').classList.remove('visible');
+  }
+
+  function goToObstacleOnMap() {
+    dismissObstacle();
+    switchTab('map');
+    // Give the map tab a moment to render, then reload with obstacle filter
+    setTimeout(() => {
+      document.getElementById('map-sev-filter').value = 'obstacle';
+      loadMap();
+    }, 100);
+  }
+
+  pollObstacles();
+  setInterval(pollObstacles, 5000);
+</script>
+</body>
+</html>
